@@ -1,0 +1,19 @@
+# ══════════════════════════════════════════════════════════════════
+# Development profile — uses H2 in-memory database
+# Activate with: ./gradlew bootRun --args='--spring.profiles.active=dev'
+# or set SPRING_PROFILES_ACTIVE=dev
+# ══════════════════════════════════════════════════════════════════
+
+spring:
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/corda_trade_dev}
+
+# In dev, allow H2 console through security
+app:
+  jwt:
+    secret: dev-only-secret-not-for-production-use-at-all
+    access-token-ttl-minutes: 120
+    refresh-token-ttl-days: 30
+  cors:
+    allowed-origins: "http://localhost:3000,http://localhost:5173,http://localhost:4173"
