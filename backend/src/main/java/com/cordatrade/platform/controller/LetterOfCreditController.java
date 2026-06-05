@@ -43,17 +43,17 @@ public class LetterOfCreditController {
 
     /** GET /api/loc — list all Letters of Credit */
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> list() {
-        List<Map<String, Object>> locs = letterOfCreditService.listLocs()
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> list(Authentication authentication) {
+        List<Map<String, Object>> locs = letterOfCreditService.listLocs(authentication.getName())
             .stream().map(letterOfCreditService::toCompactResponse).toList();
         return ResponseEntity.ok(new ApiResponse<>(true, "Letters of credit", Instant.now(), locs));
     }
 
     /** GET /api/loc/{id} — get Letter of Credit by ID */
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> getById(@PathVariable String id) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getById(@PathVariable String id, Authentication authentication) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Letter of Credit", Instant.now(),
-            letterOfCreditService.toCompactResponse(letterOfCreditService.getLoc(id))));
+            letterOfCreditService.toCompactResponse(letterOfCreditService.getLoc(id, authentication.getName()))));
     }
 
     /** POST /api/loc/{id}/approve — approve a Letter of Credit */

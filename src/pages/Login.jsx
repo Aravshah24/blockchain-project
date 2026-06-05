@@ -25,9 +25,9 @@ const Login = () => {
   const navigate = useNavigate()
   const { login } = useAuth()
 
-  const [email, setEmail] = useState('john@hsbc.com')
-  const [password, setPassword] = useState('password123')
-  const [selectedRole, setSelectedRole] = useState('Bank Officer')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [selectedRole, setSelectedRole] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -39,8 +39,9 @@ const Login = () => {
 
     try {
       // Basic validation
-      if (!email || !password) {
-        setError('Please fill in all fields')
+      if (!email || !password || !selectedRole) {
+        setError('Please fill in all fields and select a role')
+        setLoading(false)
         return
       }
 
@@ -114,18 +115,16 @@ const Login = () => {
                   <Input
                   label="Email Address"
                   type="email"
-                  placeholder="john@hsbc.com"
                   icon={Mail}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="bg-white text-slate-900 placeholder-slate-400 border border-slate-200"
+                  className="bg-white text-slate-900 border border-slate-200"
                 />
 
                 <div className="relative">
                   <Input
                     label="Password"
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
@@ -248,25 +247,6 @@ const Login = () => {
                   </div>
                 </motion.div>
               ))}
-
-              {/* Demo Credentials */}
-              <div className="p-4 rounded-xl bg-accent-50 border border-accent-100">
-                <h3 className="font-semibold text-accent-600 mb-3 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4" />
-                  Demo Credentials
-                </h3>
-                <div className="space-y-2 text-sm text-slate-700">
-                  <p>
-                    <span className="text-slate-500">Email:</span> john@hsbc.com
-                  </p>
-                  <p>
-                    <span className="text-slate-500">Password:</span> password123
-                  </p>
-                  <p className="text-xs text-slate-500 mt-3">
-                    ℹ️ Use demo credentials to explore the platform
-                  </p>
-                </div>
-              </div>
             </div>
           </motion.div>
         </div>

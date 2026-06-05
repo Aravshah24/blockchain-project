@@ -79,13 +79,18 @@ public class AuthService {
             throw new IllegalArgumentException("Email already exists");
         }
 
+        final Role userRole = request.role();
         Institution institution = null;
         if (request.institution() != null && !request.institution().isBlank()) {
+            final String instType = userRole == Role.IMPORTER ? "IMPORTER" :
+                                    userRole == Role.EXPORTER ? "EXPORTER" :
+                                    userRole == Role.BANK_OFFICER ? "BANK" :
+                                    userRole == Role.SHIPPING_AGENCY ? "SHIPPING_AGENCY" : "ADMIN";
             institution = institutionRepository.findByName(request.institution())
                 .orElseGet(() -> {
                     Institution created = new Institution();
                     created.setName(request.institution());
-                    created.setInstitutionType("BANK");
+                    created.setInstitutionType(instType);
                     created.setActive(true);
                     created.prePersist();
                     return institutionRepository.save(created);
@@ -96,12 +101,30 @@ public class AuthService {
         user.setEmail(request.email());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setFullName(request.fullName());
-        user.setRole(request.role());
+        user.setRole(userRole);
         user.setInstitution(institution);
+        if (institution != null) {
+            user.setInstitutionId(institution.getId());
+            user.setInstitutionType(institution.getInstitutionType());
+        }
+        
+        // Initialize default risk profile for Importers
+        if (userRole == Role.IMPORTER) {
+            user.setCreditLimit(new java.math.BigDecimal("1000000.00"));
+            user.setCreditUsed(java.math.BigDecimal.ZERO);
+            user.setRiskScore(20);
+            user.setKycStatus("VERIFIED");
+        } else {
+            user.setCreditLimit(java.math.BigDecimal.ZERO);
+            user.setCreditUsed(java.math.BigDecimal.ZERO);
+            user.setRiskScore(0);
+            user.setKycStatus("NOT_APPLICABLE");
+        }
+
         user.setAvatarUrl("https://api.dicebear.com/7.x/avataaars/svg?seed=" + request.email());
-        user.setNodeName("corda-node-01");
+        user.setNodeName(institution != null ? "corda-node-" + institution.getName().toLowerCase().replaceAll("[^a-z0-9]", "") : "corda-node-01");
         user.setNodeStatus("Connected");
-        user.setPermissions(defaultPermissions(request.role()));
+        user.setPermissions(defaultPermissions(userRole));
         user.prePersist();
         PlatformUser saved = userRepository.save(user);
 

@@ -55,10 +55,27 @@ public class UserService {
         } else {
             request.setPasswordHash(passwordEncoder.encode("ChangeMe123!"));
         }
+        if (request.getInstitution() != null) {
+            request.setInstitutionId(request.getInstitution().getId());
+            request.setInstitutionType(request.getInstitution().getInstitutionType());
+        }
+        if (request.getRole() == Role.IMPORTER) {
+            if (request.getCreditLimit() == null || request.getCreditLimit().compareTo(java.math.BigDecimal.ZERO) == 0) {
+                request.setCreditLimit(new java.math.BigDecimal("1000000.00"));
+            }
+            if (request.getRiskScore() == null || request.getRiskScore() == 0) {
+                request.setRiskScore(20);
+            }
+            if (request.getKycStatus() == null || request.getKycStatus().equals("PENDING")) {
+                request.setKycStatus("VERIFIED");
+            }
+        }
         if (request.getAvatarUrl() == null) {
             request.setAvatarUrl("https://api.dicebear.com/7.x/avataaars/svg?seed=" + request.getEmail());
         }
-        if (request.getNodeName() == null) request.setNodeName("corda-node-01");
+        if (request.getNodeName() == null) {
+            request.setNodeName(request.getInstitution() != null ? "corda-node-" + request.getInstitution().getName().toLowerCase().replaceAll("[^a-z0-9]", "") : "corda-node-01");
+        }
         if (request.getNodeStatus() == null) request.setNodeStatus("Connected");
         if (request.getPermissions() == null || request.getPermissions().isEmpty()) {
             request.setPermissions(defaultPermissions(request.getRole()));

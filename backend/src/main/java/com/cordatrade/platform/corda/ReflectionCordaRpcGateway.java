@@ -27,6 +27,10 @@ public class ReflectionCordaRpcGateway implements CordaRpcGateway {
     }
 
     private synchronized void connect() {
+        if (properties.mode() == null || "SIMULATED".equalsIgnoreCase(properties.mode())) {
+            log.info("Corda RPC Gateway running in SIMULATED mode. Connection bypassed.");
+            return;
+        }
         try {
             Class<?> clientClass = Class.forName("net.corda.client.rpc.CordaRPCClient");
             Class<?> addressClass = Class.forName("net.corda.core.utilities.NetworkHostAndPort");

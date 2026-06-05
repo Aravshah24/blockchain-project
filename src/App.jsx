@@ -10,12 +10,15 @@ import Landing from './pages/Landing'
 import Dashboard from './pages/Dashboard'
 import TradeContracts from './pages/Trade/Contracts'
 import CreateTradeContract from './pages/Trade/CreateTrade'
+import TradeDetails from './pages/Trade/TradeDetails'
 import LettersOfCredit from './pages/LOC/List'
+import CreateLetterOfCredit from './pages/LOC/Create'
 import BlockchainMonitor from './pages/Blockchain/Monitor'
 import FraudDetection from './pages/Fraud/Detection'
 import ShipmentTracking from './pages/Shipment/Tracking'
 import AuditLogs from './pages/AuditLogs'
-import { InvoiceFinancing, Settlement, UserManagement, Settings } from './pages/Placeholders'
+import { InvoiceFinancing, Settlement, UserManagement } from './pages/Placeholders'
+import Settings from './pages/Settings'
 import { NotFound, Forbidden } from './pages/ErrorPages'
 
 function App() {
@@ -69,6 +72,14 @@ function App() {
             }
           />
           <Route
+            path="/trade/contracts/:id"
+            element={
+              <RoleBasedRoute allowedRoles={['ADMIN', 'IMPORTER', 'EXPORTER', 'BANK_OFFICER']}>
+                <TradeDetails />
+              </RoleBasedRoute>
+            }
+          />
+          <Route
             path="/trade/create"
             element={
               <RoleBasedRoute allowedRoles={['ADMIN', 'IMPORTER']}>
@@ -98,7 +109,7 @@ function App() {
             path="/loc/create"
             element={
               <RoleBasedRoute allowedRoles={['ADMIN', 'IMPORTER']}>
-                <CreateTradeContract />
+                <CreateLetterOfCredit />
               </RoleBasedRoute>
             }
           />

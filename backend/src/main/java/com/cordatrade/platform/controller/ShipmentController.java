@@ -33,13 +33,13 @@ public class ShipmentController {
     }
 
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> list() {
-        List<Map<String, Object>> shipments = shipmentService.listShipments().stream().map(shipmentService::toCompactResponse).toList();
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> list(Authentication authentication) {
+        List<Map<String, Object>> shipments = shipmentService.listShipments(authentication.getName()).stream().map(shipmentService::toCompactResponse).toList();
         return ResponseEntity.ok(new ApiResponse<>(true, "Shipments", Instant.now(), shipments));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> get(@PathVariable String id) {
-        return ResponseEntity.ok(new ApiResponse<>(true, "Shipment", Instant.now(), shipmentService.toCompactResponse(shipmentService.getShipment(id))));
+    public ResponseEntity<ApiResponse<Map<String, Object>>> get(@PathVariable String id, Authentication authentication) {
+        return ResponseEntity.ok(new ApiResponse<>(true, "Shipment", Instant.now(), shipmentService.toCompactResponse(shipmentService.getShipment(id, authentication.getName()))));
     }
 }

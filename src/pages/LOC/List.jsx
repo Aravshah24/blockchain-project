@@ -6,17 +6,34 @@ import { Card, Button, StatusBadge, Badge } from '../../components/UI'
 import { locService } from '../../services/api'
 import { useAsync } from '../../hooks/useCustom'
 import { formatDate } from '../../utils/helpers'
+import { useAuth } from '../../context/AuthContext'
 
 const LettersOfCredit = () => {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const [approvingLocId, setApprovingLocId] = useState(null)
 
   // Fetch LoCs
   const locs = useAsync(() => locService.getLOCs())
 
+  const handleApprove = async (id) => {
+    setApprovingLocId(id)
+    try {
+      await locService.approveLOC(id)
+      alert('Letter of Credit approved successfully!')
+      locs.execute()
+    } catch (error) {
+      console.error(error)
+      alert(error.response?.data?.message || 'Failed to approve Letter of Credit')
+    } finally {
+      setApprovingLocId(null)
+    }
+  }
+
   const TimelineVisualization = ({ loc }) => {
     return (
       <div className="flex items-center gap-2 my-3">
-        {loc.timeline.map((step, idx) => (
+        {(loc.timeline || []).map((step, idx) => (
           <React.Fragment key={idx}>
             <div className="flex flex-col items-center">
               <div
@@ -34,7 +51,7 @@ const LettersOfCredit = () => {
                 {step.step}
               </span>
             </div>
-            {idx < loc.timeline.length - 1 && (
+            {idx < (loc.timeline || []).length - 1 && (
               <div
                 className={`flex-1 h-0.5 ${
                   step.status === 'completed'
@@ -62,14 +79,16 @@ const LettersOfCredit = () => {
               Create, approve, and verify letters of credit
             </p>
           </div>
-          <Button
-            variant="primary"
-            onClick={() => navigate('/loc/create')}
-            className="gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            New LoC
-          </Button>
+          {(user?.role === 'ADMIN' || user?.role === 'IMPORTER') && (
+            <Button
+              variant="primary"
+              onClick={() => navigate('/loc/create')}
+              className="gap-2"
+            >
+              <Plus className="w-4 h-4" />
+              New LoC
+            </Button>
+          )}
         </div>
 
         {/* LoC Cards */}
@@ -126,12 +145,18 @@ const LettersOfCredit = () => {
 
               {/* Actions */}
               <div className="flex gap-3 mt-4 pt-4 border-t border-slate-800">
-                <Button variant="secondary" size="sm" className="gap-2">
+                <Button variant="secondary" size="sm" className="gap-2" onClick={() => navigate(`/trade/contracts/${loc.tradeId}`)}>
                   <Eye className="w-4 h-4" />
                   View Details
                 </Button>
-                {loc.status === 'Pending Approval' && (
-                  <Button variant="success" size="sm" className="gap-2">
+                {loc.status === 'Pending Approval' && (user?.role === 'BANK_OFFICER' || user?.role === 'ADMIN') && (
+                  <Button 
+                    variant="success" 
+                    size="sm" 
+                    className="gap-2" 
+                    onClick={() => handleApprove(loc.id)}
+                    isLoading={approvingLocId === loc.id}
+                  >
                     <Check className="w-4 h-4" />
                     Approve
                   </Button>

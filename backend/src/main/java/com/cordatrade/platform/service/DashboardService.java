@@ -5,11 +5,14 @@ import com.cordatrade.platform.entity.FraudAlert;
 import com.cordatrade.platform.entity.LetterOfCredit;
 import com.cordatrade.platform.entity.Settlement;
 import com.cordatrade.platform.entity.TradeContract;
+import com.cordatrade.platform.entity.PlatformUser;
+import com.cordatrade.platform.entity.Role;
 import com.cordatrade.platform.repository.BlockchainTransactionRepository;
 import com.cordatrade.platform.repository.FraudAlertRepository;
 import com.cordatrade.platform.repository.LetterOfCreditRepository;
 import com.cordatrade.platform.repository.SettlementRepository;
 import com.cordatrade.platform.repository.TradeContractRepository;
+import com.cordatrade.platform.repository.PlatformUserRepository;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -25,6 +28,7 @@ import org.springframework.stereotype.Service;
 /**
  * Aggregates real data from all repositories to power the dashboard.
  * All queries are read-only and derived from actual DB records — no mock data.
+ * Results are filtered based on the authenticated user's role and institution.
  */
 @Service
 public class DashboardService {
@@ -34,37 +38,151 @@ public class DashboardService {
     private final BlockchainTransactionRepository blockchainTransactionRepository;
     private final FraudAlertRepository fraudAlertRepository;
     private final SettlementRepository settlementRepository;
+    private final PlatformUserRepository userRepository;
 
     public DashboardService(
         TradeContractRepository tradeContractRepository,
         LetterOfCreditRepository letterOfCreditRepository,
         BlockchainTransactionRepository blockchainTransactionRepository,
         FraudAlertRepository fraudAlertRepository,
-        SettlementRepository settlementRepository
+        SettlementRepository settlementRepository,
+        PlatformUserRepository userRepository
     ) {
         this.tradeContractRepository = tradeContractRepository;
         this.letterOfCreditRepository = letterOfCreditRepository;
         this.blockchainTransactionRepository = blockchainTransactionRepository;
         this.fraudAlertRepository = fraudAlertRepository;
         this.settlementRepository = settlementRepository;
+        this.userRepository = userRepository;
+    }
+
+    private PlatformUser getUserByEmail(String email) {
+        return userRepository.findByEmail(email)
+            .orElseThrow(() -> new com.cordatrade.platform.exception.ResourceNotFoundException("User not found: " + email));
+    }
+
+    private boolean checkAccess(TradeContract trade, PlatformUser user) {
+        if (user.getRole() == Role.ADMIN) {
+            return true;
+        }
+        String instName = user.getInstitution() != null ? user.getInstitution().getName() : user.getInstitutionId();
+        if (instName == null) {
+            return false;
+        }
+        if (user.getRole() == Role.IMPORTER) {
+            return instName.equalsIgnoreCase(trade.getImporterName());
+        }
+        if (user.getRole() == Role.EXPORTER) {
+            return instName.equalsIgnoreCase(trade.getExporterName());
+        }
+        if (user.getRole() == Role.BANK_OFFICER) {
+            return instName.equalsIgnoreCase(trade.getFinancingBank()) || instName.equalsIgnoreCase(trade.getSettlementBank());
+        }
+        if (user.getRole() == Role.SHIPPING_AGENCY) {
+            return true;
+        }
+        return false;
+    }
+
+    private boolean checkAccess(LetterOfCredit loc, PlatformUser actor) {
+        if (actor.getRole() == Role.ADMIN) {
+            return true;
+        }
+        String instName = actor.getInstitution() != null ? actor.getInstitution().getName() : actor.getInstitutionId();
+        if (instName == null) {
+            return false;
+        }
+        if (actor.getRole() == Role.IMPORTER) {
+            return instName.equalsIgnoreCase(loc.getApplicant());
+        }
+        if (actor.getRole() == Role.EXPORTER) {
+            return instName.equalsIgnoreCase(loc.getBeneficiary());
+        }
+        if (actor.getRole() == Role.BANK_OFFICER) {
+            return instName.equalsIgnoreCase(loc.getIssuingBank()) || instName.equalsIgnoreCase(loc.getAdvisingBank());
+        }
+        return false;
+    }
+
+    private boolean checkAccess(Settlement settlement, PlatformUser actor) {
+        if (actor.getRole() == Role.ADMIN) {
+            return true;
+        }
+        String instName = actor.getInstitution() != null ? actor.getInstitution().getName() : actor.getInstitutionId();
+        if (instName == null) {
+            return false;
+        }
+        if (actor.getRole() == Role.BANK_OFFICER) {
+            return instName.equalsIgnoreCase(settlement.getFromBank()) || instName.equalsIgnoreCase(settlement.getToBank());
+        }
+        if (settlement.getReferenceId() == null) {
+            return false;
+        }
+        return tradeContractRepository.findById(settlement.getReferenceId())
+            .map(trade -> {
+                if (actor.getRole() == Role.IMPORTER) {
+                    return instName.equalsIgnoreCase(trade.getImporterName());
+                }
+                if (actor.getRole() == Role.EXPORTER) {
+                    return instName.equalsIgnoreCase(trade.getExporterName());
+                }
+                return false;
+            })
+            .orElse(false);
+    }
+
+    private boolean checkAccess(BlockchainTransaction tx, PlatformUser actor) {
+        if (actor.getRole() == Role.ADMIN) {
+            return true;
+        }
+        if (actor.getNodeName() != null && actor.getNodeName().equalsIgnoreCase(tx.getNodeName())) {
+            return true;
+        }
+        if ("corda-node-01".equalsIgnoreCase(tx.getNodeName())) {
+            return true;
+        }
+        return false;
+    }
+
+    private boolean checkAccess(FraudAlert alert, PlatformUser actor) {
+        return actor.getRole() == Role.ADMIN || actor.getRole() == Role.BANK_OFFICER;
     }
 
     /** Returns key platform metrics for the dashboard stat cards */
-    public Map<String, Object> getStats() {
-        long activeTrades = tradeContractRepository.findAll().stream()
-            .filter(t -> t.getStatus() == TradeContract.TradeStatus.ACTIVE
-                || t.getStatus() == TradeContract.TradeStatus.PROCESSING)
+    public Map<String, Object> getStats(String actorEmail) {
+        PlatformUser actor = getUserByEmail(actorEmail);
+        List<TradeContract> visibleTrades = tradeContractRepository.findAll().stream()
+            .filter(t -> checkAccess(t, actor))
+            .toList();
+
+        long activeTrades = visibleTrades.stream()
+            .filter(t -> t.getStatus() == TradeContract.TradeStatus.TRADE_APPROVED
+                || t.getStatus() == TradeContract.TradeStatus.LOC_REQUESTED
+                || t.getStatus() == TradeContract.TradeStatus.LOC_ISSUED
+                || t.getStatus() == TradeContract.TradeStatus.SHIPMENT_STARTED
+                || t.getStatus() == TradeContract.TradeStatus.SHIPMENT_DELIVERED
+                || t.getStatus() == TradeContract.TradeStatus.SETTLEMENT_RELEASED)
             .count();
-        long pendingApprovals = tradeContractRepository.findAll().stream()
-            .filter(t -> t.getStatus() == TradeContract.TradeStatus.PENDING_APPROVAL)
+
+        long pendingApprovals = visibleTrades.stream()
+            .filter(t -> t.getStatus() == TradeContract.TradeStatus.CREATED
+                || t.getStatus() == TradeContract.TradeStatus.LOC_REQUESTED)
             .count();
-        long totalTransactions = blockchainTransactionRepository.count();
+
+        long totalTransactions = blockchainTransactionRepository.findAll().stream()
+            .filter(tx -> checkAccess(tx, actor))
+            .count();
+
         long activeLocs = letterOfCreditRepository.findAll().stream()
+            .filter(l -> checkAccess(l, actor))
             .filter(l -> l.getStatus() == LetterOfCredit.LocStatus.APPROVED
                 || l.getStatus() == LetterOfCredit.LocStatus.VERIFIED
                 || l.getStatus() == LetterOfCredit.LocStatus.ISSUED)
             .count();
-        long fraudAlerts = fraudAlertRepository.count();
+
+        long fraudAlerts = fraudAlertRepository.findAll().stream()
+            .filter(a -> checkAccess(a, actor))
+            .count();
 
         Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("activeTradeContracts", metric(activeTrades, 0, "up"));
@@ -76,8 +194,10 @@ public class DashboardService {
     }
 
     /** Returns the most recent blockchain transactions for the dashboard table */
-    public List<Map<String, Object>> getTransactionHistory(int limit) {
+    public List<Map<String, Object>> getTransactionHistory(int limit, String actorEmail) {
+        PlatformUser actor = getUserByEmail(actorEmail);
         return blockchainTransactionRepository.findAll().stream()
+            .filter(tx -> checkAccess(tx, actor))
             .sorted(Comparator.comparing(BlockchainTransaction::getOccurredAt).reversed())
             .limit(limit)
             .map(tx -> {
@@ -95,8 +215,10 @@ public class DashboardService {
     }
 
     /** Returns the most recent fraud alerts as activity feed items */
-    public List<Map<String, Object>> getActivities(int limit) {
+    public List<Map<String, Object>> getActivities(int limit, String actorEmail) {
+        PlatformUser actor = getUserByEmail(actorEmail);
         return fraudAlertRepository.findAll().stream()
+            .filter(alert -> checkAccess(alert, actor))
             .sorted(Comparator.comparing(FraudAlert::getDetectedAt,
                 Comparator.nullsLast(Comparator.reverseOrder())))
             .limit(limit)
@@ -112,19 +234,14 @@ public class DashboardService {
             }).collect(Collectors.toList());
     }
 
-    /**
-     * Returns real chart data aggregated from DB records.
-     * monthlyTransactions: blockchain txns grouped by month (last 6 months)
-     * settlementTrends:    settlements grouped by month split by completed/pending
-     * fraudDetection:      fraud alerts grouped by week (last 8 weeks)
-     * tradeCategories:     trades grouped by product category (from productDetails field)
-     */
-    public Map<String, Object> getChartData() {
+    /** Returns real chart data aggregated from DB records. */
+    public Map<String, Object> getChartData(String actorEmail) {
+        PlatformUser actor = getUserByEmail(actorEmail);
         Map<String, Object> charts = new LinkedHashMap<>();
-        charts.put("monthlyTransactions", buildMonthlyTransactions());
-        charts.put("settlementTrends", buildSettlementTrends());
-        charts.put("fraudDetection", buildFraudDetectionTrends());
-        charts.put("tradeCategories", buildTradeCategories());
+        charts.put("monthlyTransactions", buildMonthlyTransactions(actor));
+        charts.put("settlementTrends", buildSettlementTrends(actor));
+        charts.put("fraudDetection", buildFraudDetectionTrends(actor));
+        charts.put("tradeCategories", buildTradeCategories(actor));
         return charts;
     }
 
@@ -133,16 +250,18 @@ public class DashboardService {
     // ─────────────────────────────────────────────────────────────────
 
     /** Groups blockchain transactions by month label (e.g. "Jan", "Feb") */
-    private List<Map<String, Object>> buildMonthlyTransactions() {
+    private List<Map<String, Object>> buildMonthlyTransactions(PlatformUser actor) {
         DateTimeFormatter monthFmt = DateTimeFormatter.ofPattern("MMM").withZone(ZoneId.systemDefault());
         Map<String, Long> counts = new TreeMap<>();
 
-        blockchainTransactionRepository.findAll().forEach(tx -> {
-            if (tx.getOccurredAt() != null) {
-                String month = monthFmt.format(tx.getOccurredAt());
-                counts.merge(month, 1L, Long::sum);
-            }
-        });
+        blockchainTransactionRepository.findAll().stream()
+            .filter(tx -> checkAccess(tx, actor))
+            .forEach(tx -> {
+                if (tx.getOccurredAt() != null) {
+                    String month = monthFmt.format(tx.getOccurredAt());
+                    counts.merge(month, 1L, Long::sum);
+                }
+            });
 
         List<Map<String, Object>> result = new ArrayList<>();
         counts.forEach((month, count) -> {
@@ -155,21 +274,23 @@ public class DashboardService {
     }
 
     /** Groups settlements by month, split by COMPLETED vs PENDING */
-    private List<Map<String, Object>> buildSettlementTrends() {
+    private List<Map<String, Object>> buildSettlementTrends(PlatformUser actor) {
         DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("MMM dd").withZone(ZoneId.systemDefault());
         Map<String, long[]> trends = new TreeMap<>(); // [settled, pending]
 
-        settlementRepository.findAll().forEach(s -> {
-            if (s.getCreatedAt() != null) {
-                String date = dateFmt.format(s.getCreatedAt());
-                trends.computeIfAbsent(date, k -> new long[]{0, 0});
-                if (s.getStatus() == Settlement.SettlementStatus.COMPLETED) {
-                    trends.get(date)[0]++;
-                } else {
-                    trends.get(date)[1]++;
+        settlementRepository.findAll().stream()
+            .filter(s -> checkAccess(s, actor))
+            .forEach(s -> {
+                if (s.getCreatedAt() != null) {
+                    String date = dateFmt.format(s.getCreatedAt());
+                    trends.computeIfAbsent(date, k -> new long[]{0, 0});
+                    if (s.getStatus() == Settlement.SettlementStatus.COMPLETED) {
+                        trends.get(date)[0]++;
+                    } else {
+                        trends.get(date)[1]++;
+                    }
                 }
-            }
-        });
+            });
 
         List<Map<String, Object>> result = new ArrayList<>();
         trends.forEach((date, counts) -> {
@@ -183,20 +304,22 @@ public class DashboardService {
     }
 
     /** Groups fraud alerts by week number for trend chart */
-    private List<Map<String, Object>> buildFraudDetectionTrends() {
+    private List<Map<String, Object>> buildFraudDetectionTrends(PlatformUser actor) {
         DateTimeFormatter weekFmt = DateTimeFormatter.ofPattern("'W'ww yyyy").withZone(ZoneId.systemDefault());
         Map<String, long[]> trends = new TreeMap<>(); // [detected, resolved/prevented]
 
-        fraudAlertRepository.findAll().forEach(alert -> {
-            if (alert.getDetectedAt() != null) {
-                String week = weekFmt.format(alert.getDetectedAt());
-                trends.computeIfAbsent(week, k -> new long[]{0, 0});
-                trends.get(week)[0]++;
-                if (alert.getStatus() == FraudAlert.AlertStatus.RESOLVED) {
-                    trends.get(week)[1]++;
+        fraudAlertRepository.findAll().stream()
+            .filter(alert -> checkAccess(alert, actor))
+            .forEach(alert -> {
+                if (alert.getDetectedAt() != null) {
+                    String week = weekFmt.format(alert.getDetectedAt());
+                    trends.computeIfAbsent(week, k -> new long[]{0, 0});
+                    trends.get(week)[0]++;
+                    if (alert.getStatus() == FraudAlert.AlertStatus.RESOLVED) {
+                        trends.get(week)[1]++;
+                    }
                 }
-            }
-        });
+            });
 
         List<Map<String, Object>> result = new ArrayList<>();
         trends.forEach((week, counts) -> {
@@ -213,15 +336,17 @@ public class DashboardService {
      * Derives trade categories from the productDetails field.
      * Groups trade contracts by the first word of productDetails as category label.
      */
-    private List<Map<String, Object>> buildTradeCategories() {
+    private List<Map<String, Object>> buildTradeCategories(PlatformUser actor) {
         Map<String, Long> categoryCounts = new TreeMap<>();
-        tradeContractRepository.findAll().forEach(trade -> {
-            String details = trade.getProductDetails();
-            String category = (details != null && !details.isBlank())
-                ? details.split("[\\s,;]+")[0]
-                : "Other";
-            categoryCounts.merge(category, 1L, Long::sum);
-        });
+        tradeContractRepository.findAll().stream()
+            .filter(t -> checkAccess(t, actor))
+            .forEach(trade -> {
+                String details = trade.getProductDetails();
+                String category = (details != null && !details.isBlank())
+                    ? details.split("[\\s,;]+")[0]
+                    : "Other";
+                categoryCounts.merge(category, 1L, Long::sum);
+            });
 
         List<Map<String, Object>> result = new ArrayList<>();
         categoryCounts.forEach((category, count) -> {

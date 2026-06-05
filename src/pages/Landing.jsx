@@ -77,11 +77,11 @@ const Landing = () => {
   const { login, register, isAuthenticated } = useAuth()
 
   const [activeTab, setActiveTab] = useState(location.pathname === '/register' ? 'register' : 'login')
-  const [email, setEmail] = useState('john@hsbc.com')
-  const [password, setPassword] = useState('password123')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
-  const [institution, setInstitution] = useState('HSBC')
-  const [selectedRole, setSelectedRole] = useState('Bank Officer')
+  const [institution, setInstitution] = useState('')
+  const [selectedRole, setSelectedRole] = useState('')
   
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
@@ -89,16 +89,7 @@ const Landing = () => {
   const [loading, setLoading] = useState(false)
 
   // Interactive guide active card state
-  const [hoveredRole, setHoveredRole] = useState('Bank Officer')
-
-  const handleDemoQuickFill = (roleObj) => {
-    setEmail(roleObj.demoEmail)
-    setPassword('password123')
-    setSelectedRole(roleObj.id)
-    setHoveredRole(roleObj.id)
-    setSuccess(`Loaded quick connection credentials for ${roleObj.label}!`)
-    setTimeout(() => setSuccess(''), 3000)
-  }
+  const [hoveredRole, setHoveredRole] = useState('')
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -114,6 +105,11 @@ const Landing = () => {
       }
 
       if (activeTab === 'login') {
+        if (!selectedRole) {
+          setError('Please select a network role to connect')
+          setLoading(false)
+          return
+        }
         await login(email, password, selectedRole)
         setSuccess('Authentication success! Navigating to dashboard...')
         setTimeout(() => navigate('/dashboard'), 800)
@@ -123,7 +119,12 @@ const Landing = () => {
           setLoading(false)
           return
         }
-        await register(email, password, selectedRole, institution)
+        if (!selectedRole) {
+          setError('Please select a network role to connect')
+          setLoading(false)
+          return
+        }
+        await register(email, password, selectedRole, institution, fullName)
         setSuccess('Registration successful! Session initialized, opening dashboard...')
         setTimeout(() => navigate('/dashboard'), 1200)
       }
@@ -331,10 +332,9 @@ const Landing = () => {
                           Full Name
                         </label>
                         <Input
-                          placeholder="Elizabeth Windsor"
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
-                          className="bg-[#0f172a] border-slate-800 text-slate-100 placeholder-slate-600 focus:border-accent-500 focus:ring-accent-500"
+                          className="bg-[#0f172a] border-slate-800 text-slate-100 focus:border-accent-500 focus:ring-accent-500"
                         />
                       </div>
                       <div>
@@ -342,10 +342,9 @@ const Landing = () => {
                           Institution (Bank/Company)
                         </label>
                         <Input
-                          placeholder="Barclays Bank PLC"
                           value={institution}
                           onChange={(e) => setInstitution(e.target.value)}
-                          className="bg-[#0f172a] border-slate-800 text-slate-100 placeholder-slate-600 focus:border-accent-500 focus:ring-accent-500"
+                          className="bg-[#0f172a] border-slate-800 text-slate-100 focus:border-accent-500 focus:ring-accent-500"
                         />
                       </div>
                     </div>
@@ -361,10 +360,9 @@ const Landing = () => {
                         <Mail className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-500" />
                         <Input
                           type="email"
-                          placeholder="john@hsbc.com"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
-                          className="pl-11 bg-[#0f172a] border-slate-800 text-slate-100 placeholder-slate-600 focus:border-accent-500 focus:ring-accent-500"
+                          className="pl-11 bg-[#0f172a] border-slate-800 text-slate-100 focus:border-accent-500 focus:ring-accent-500"
                         />
                       </div>
                     </div>
@@ -377,10 +375,9 @@ const Landing = () => {
                         <Lock className="absolute left-3.5 top-3.5 w-4 h-4 text-slate-500" />
                         <Input
                           type={showPassword ? 'text' : 'password'}
-                          placeholder="••••••••"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          className="pl-11 pr-11 bg-[#0f172a] border-slate-800 text-slate-100 placeholder-slate-600 focus:border-accent-500 focus:ring-accent-500"
+                          className="pl-11 pr-11 bg-[#0f172a] border-slate-800 text-slate-100 focus:border-accent-500 focus:ring-accent-500"
                         />
                         <button
                           type="button"
@@ -450,23 +447,17 @@ const Landing = () => {
           <div className="text-center max-w-3xl mx-auto mb-16">
             <h2 className="text-3xl font-extrabold text-white mb-4 font-display">Interbank Node Roles Guide</h2>
             <p className="text-slate-400 text-sm">
-              CorVault uses distinct cryptography templates for each user role, restricting access to authorized workflows. Tap on a role card to instantly auto-populate connection test credentials!
+              CorVault uses distinct cryptography templates for each user role, restricting access to authorized workflows.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             {rolesConfig.map((r) => {
               const Icon = r.icon
-              const isSelected = hoveredRole === r.id
               return (
                 <div
                   key={r.id}
-                  onClick={() => handleDemoQuickFill(r)}
-                  className={`p-6 rounded-2xl border cursor-pointer transition-all duration-300 flex flex-col justify-between ${
-                    isSelected
-                      ? 'bg-slate-900 border-accent-500 shadow-xl shadow-accent-500/5 translate-y-[-4px]'
-                      : 'bg-slate-900/40 border-slate-800 hover:bg-slate-900/60 hover:border-slate-700/60'
-                  }`}
+                  className="p-6 rounded-2xl border bg-slate-900/40 border-slate-800 flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-4">
@@ -490,13 +481,6 @@ const Landing = () => {
                         </div>
                       ))}
                     </div>
-
-                    <button
-                      type="button"
-                      className="mt-6 w-full flex items-center justify-center gap-1.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 border border-slate-700 font-semibold"
-                    >
-                      Connect Demo Node
-                    </button>
                   </div>
                 </div>
               )

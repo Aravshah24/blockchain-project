@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8081/api'
 const ACCESS_TOKEN_KEY = 'accessToken'
 const REFRESH_TOKEN_KEY = 'refreshToken'
 const USER_KEY = 'user'
@@ -126,7 +126,15 @@ export const tradeService = {
   getTrades: async () => unwrap(await apiClient.get('/trades')),
   getTradeById: async (id) => unwrap(await apiClient.get(`/trades/${id}`)),
   updateTrade: async (id, updates) => unwrap(await apiClient.put(`/trades/${id}`, updates)),
-  approveTrade: async (id) => unwrap(await apiClient.post(`/trades/${id}/approve`)),
+  approveTrade: async (id) => unwrap(await apiClient.post(`/trades/${id}/exporter-approve`)),
+  requestLoc: async (id) => unwrap(await apiClient.post(`/trades/${id}/request-loc`)),
+  issueLoc: async (id) => unwrap(await apiClient.post(`/trades/${id}/bank-approve-loc`)),
+  shipGoods: async (id, shipmentData) => unwrap(await apiClient.post(`/trades/${id}/ship-goods`, shipmentData)),
+  confirmDelivery: async (id) => unwrap(await apiClient.post(`/trades/${id}/confirm-delivery`)),
+  releaseSettlement: async (id) => unwrap(await apiClient.post(`/trades/${id}/release-settlement`)),
+  completeTrade: async (id) => unwrap(await apiClient.post(`/trades/${id}/complete`)),
+  rejectTrade: async (id, reason) => unwrap(await apiClient.post(`/trades/${id}/reject`, { reason })),
+  getTimeline: async (id) => unwrap(await apiClient.get(`/trades/${id}/timeline`)),
 }
 
 export const locService = {

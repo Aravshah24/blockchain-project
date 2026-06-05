@@ -43,17 +43,17 @@ public class SettlementController {
 
     /** GET /api/settlement — list all settlements */
     @GetMapping
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> list() {
-        List<Map<String, Object>> settlements = settlementService.listSettlements()
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> list(Authentication authentication) {
+        List<Map<String, Object>> settlements = settlementService.listSettlements(authentication.getName())
             .stream().map(settlementService::toCompactResponse).toList();
         return ResponseEntity.ok(new ApiResponse<>(true, "Settlements", Instant.now(), settlements));
     }
 
     /** GET /api/settlement/{id} — get settlement by ID */
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> get(@PathVariable String id) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> get(@PathVariable String id, Authentication authentication) {
         return ResponseEntity.ok(new ApiResponse<>(true, "Settlement", Instant.now(),
-            settlementService.toCompactResponse(settlementService.getSettlement(id))));
+            settlementService.toCompactResponse(settlementService.getSettlement(id, authentication.getName()))));
     }
 
     /** POST /api/settlement/{id}/approve — approve a settlement (bank officer) */

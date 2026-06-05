@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -22,22 +23,22 @@ public class DashboardController {
     }
 
     @GetMapping("/stats")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> stats() {
-        return ResponseEntity.ok(new ApiResponse<>(true, "Dashboard stats", Instant.now(), dashboardService.getStats()));
+    public ResponseEntity<ApiResponse<Map<String, Object>>> stats(Authentication authentication) {
+        return ResponseEntity.ok(new ApiResponse<>(true, "Dashboard stats", Instant.now(), dashboardService.getStats(authentication.getName())));
     }
 
     @GetMapping("/transactions")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> transactions(@RequestParam(defaultValue = "5") int limit) {
-        return ResponseEntity.ok(new ApiResponse<>(true, "Transaction history", Instant.now(), dashboardService.getTransactionHistory(limit)));
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> transactions(@RequestParam(defaultValue = "5") int limit, Authentication authentication) {
+        return ResponseEntity.ok(new ApiResponse<>(true, "Transaction history", Instant.now(), dashboardService.getTransactionHistory(limit, authentication.getName())));
     }
 
     @GetMapping("/activities")
-    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> activities(@RequestParam(defaultValue = "5") int limit) {
-        return ResponseEntity.ok(new ApiResponse<>(true, "Recent activities", Instant.now(), dashboardService.getActivities(limit)));
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> activities(@RequestParam(defaultValue = "5") int limit, Authentication authentication) {
+        return ResponseEntity.ok(new ApiResponse<>(true, "Recent activities", Instant.now(), dashboardService.getActivities(limit, authentication.getName())));
     }
 
     @GetMapping("/charts")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> charts() {
-        return ResponseEntity.ok(new ApiResponse<>(true, "Chart data", Instant.now(), dashboardService.getChartData()));
+    public ResponseEntity<ApiResponse<Map<String, Object>>> charts(Authentication authentication) {
+        return ResponseEntity.ok(new ApiResponse<>(true, "Chart data", Instant.now(), dashboardService.getChartData(authentication.getName())));
     }
 }

@@ -44,13 +44,13 @@ export const AuthProvider = ({ children }) => {
     return user
   }
 
-  const register = async (email, password, role, institution) => {
+  const register = async (email, password, role, institution, fullName) => {
     const backendRole = mapRoleToBackend(role)
     const response = await authService.register({
       email,
       password,
       role: backendRole,
-      fullName: email.split('@')[0],
+      fullName: fullName || email.split('@')[0],
       institution,
     })
     const { accessToken, refreshToken, user } = response.data

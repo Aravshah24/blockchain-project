@@ -48,7 +48,12 @@ const CreateTradeContract = () => {
   const handleSubmit = async () => {
     setLoading(true)
     try {
-      await tradeService.createTrade(values)
+      const payload = {
+        ...values,
+        importerName: values.importer,
+        exporterName: values.exporter,
+      }
+      await tradeService.createTrade(payload)
       alert('Trade contract created successfully!')
       navigate('/trade/contracts')
     } catch (error) {
